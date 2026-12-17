@@ -7,6 +7,9 @@ on:
   schedule:
     - cron: "17 6 * * *"
 
+permissions:
+  contents: read
+
 jobs:
   handshake:
     name: Handshake and tool listing
@@ -42,3 +45,17 @@ jobs:
             -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"find_tiktok_creators","arguments":{"keywords":["test"]}}}')
           echo "$response" | jq .
           echo "$response" | jq -e '.result.isError == true' > /dev/null
+
+  keepalive:
+    name: Keep the schedule from pausing
+    # GitHub pauses scheduled workflows in public repos after 60 days without a push.
+    # Re-enabling the workflow through the API resets that timer.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: reset inactivity timer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/mcp-check.yml/enable"
